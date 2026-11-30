@@ -6,7 +6,7 @@
 
 > 在 Android 手机上，**不依赖系统 IMS / 运营商基带配置**，用纯 Java 自己跑一遍 VoWiFi：收发 Wi-Fi 短信、打接电话、自动录音，并附带一套 SIM / IMS 诊断工具。特权调用走 [Shizuku](https://shizuku.rikka.app/)（无线调试启动即可），有 Root 时也可以走 `su`。
 
-- 包名：`com.simtool.manager`　|　当前版本：**v1.3.0**　|　APK 约 **140 KB**
+- 包名：`com.simtool.manager`　|　当前版本：**v1.3.0**　|　APK 约 **161 KB**
 - 纯 Java，**零 NDK、不使用 `VpnService`**，不需要 Gradle 即可编译。Shizuku API 13.1.5 以 jar 放在 `libs/`，编译时打进 APK
 - 鉴权直接使用**本机卡槽里的 SIM**（经 Shizuku 或 Root 调用系统 SIM 接口），不需要外置读卡器
 
