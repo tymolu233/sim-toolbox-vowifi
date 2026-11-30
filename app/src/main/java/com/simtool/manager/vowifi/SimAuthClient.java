@@ -158,6 +158,12 @@ public final class SimAuthClient {
     }
 
     private static volatile int preferredSuStrategy = 0;
+    /** Debug only: when >= 0, use only this strategy index (0=su 1001, 1=su -u 1001, 2=su 2000 shell, 3=root). */
+    private static volatile int forcedSuStrategy = -1;
+
+    public static void setForcedStrategy(int idx) {
+        forcedSuStrategy = idx;
+    }
 
     private static String runBridge(Context context, String args) throws Exception {
         String apkPath = context.getApplicationInfo().sourceDir;
@@ -172,8 +178,11 @@ public final class SimAuthClient {
         };
 
         String lastErr = "";
-        int start = preferredSuStrategy;
-        for (int attempt = 0; attempt < strategies.length; attempt++) {
+        int forced = forcedSuStrategy;
+        boolean useForced = forced >= 0 && forced < strategies.length;
+        int start = useForced ? forced : preferredSuStrategy;
+        int attempts = useForced ? 1 : strategies.length;
+        for (int attempt = 0; attempt < attempts; attempt++) {
             int idx = (start + attempt) % strategies.length;
             ShellExecutor.Result res = ShellExecutor.runSu(strategies[idx], 10);
             String combined = res.combined();

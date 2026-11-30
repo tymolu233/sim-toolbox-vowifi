@@ -29,6 +29,9 @@ public final class VoWiFiService extends Service {
     public static final String EXTRA_MNC = "mnc";
     public static final String EXTRA_EPDG = "epdg";
     public static final String EXTRA_OPEN_TAB = "open_tab";
+    public static final String EXTRA_DEBUG_LOGCAT = "debug_logcat";
+    public static final String EXTRA_AUTH_STRATEGY = "auth_strategy";
+    private static volatile boolean debugLogcat = false;
 
     private static final String CH_STATUS = "vowifi_status";
     private static final String CH_SMS = "vowifi_sms";
@@ -179,6 +182,9 @@ public final class VoWiFiService extends Service {
         }
         if (ACTION_START.equals(intent.getAction())) {
             int subId = intent.getIntExtra(EXTRA_SUB_ID, 1);
+            // Debug switches (only set explicitly, e.g. via `am start-foreground-service --ei auth_strategy 2`).
+            debugLogcat = intent.getBooleanExtra(EXTRA_DEBUG_LOGCAT, false);
+            SimAuthClient.setForcedStrategy(intent.getIntExtra(EXTRA_AUTH_STRATEGY, -1));
             String mcc = intent.getStringExtra(EXTRA_MCC);
             String mnc = intent.getStringExtra(EXTRA_MNC);
             String epdg = intent.getStringExtra(EXTRA_EPDG);
@@ -342,6 +348,9 @@ public final class VoWiFiService extends Service {
     }
 
     private static void appendLog(String line) {
+        if (debugLogcat) {
+            android.util.Log.i("SimToolVoWiFi", line);
+        }
         synchronized (LOG_BUF) {
             LOG_BUF.append(line).append('\n');
             if (LOG_BUF.length() > 16000) {
