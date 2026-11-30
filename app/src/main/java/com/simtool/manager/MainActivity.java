@@ -43,6 +43,8 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import rikka.shizuku.Shizuku;
+
 /**
  * Main UI styled in Apple iOS / SIMHub inset-grouped aesthetic:
  * - Tab 0: Wi-Fi Calling SMS (Hero card + iMessage bubbles)
@@ -124,10 +126,20 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final Shizuku.OnBinderReceivedListener shizukuBinderListener =
+            () -> runOnUiThread(this::refreshSnapshot);
+    private final Shizuku.OnBinderDeadListener shizukuDeadListener =
+            () -> runOnUiThread(this::refreshSnapshot);
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermListener =
+            (requestCode, grantResult) -> runOnUiThread(this::refreshSnapshot);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildRootLayout();
+        Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener);
+        Shizuku.addBinderDeadListener(shizukuDeadListener);
+        Shizuku.addRequestPermissionResultListener(shizukuPermListener);
         VoWiFiService.setUiListener(() -> runOnUiThread(() -> {
             updateTopStatusPill();
             updateIncomingBanner();
@@ -168,6 +180,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        Shizuku.removeBinderReceivedListener(shizukuBinderListener);
+        Shizuku.removeBinderDeadListener(shizukuDeadListener);
+        Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
         stopRecordPlayer();
         uiHandler.removeCallbacks(callTicker);
         VoWiFiService.setUiListener(null);
@@ -397,12 +412,23 @@ public class MainActivity extends Activity {
             text = "● 连接中";
             colorRes = R.color.status_warn;
         } else if (snapshot.rootAvailable) {
-            text = "● Root 就绪";
+            text = ShizukuShell.needsPermission() ? "● Root 就绪 · 点击授权 Shizuku" : "● Root 就绪";
             colorRes = R.color.accent_blue;
+        } else if (!snapshot.shizukuIdentity.isEmpty()) {
+            text = "● Shizuku (" + snapshot.shizukuIdentity + ")";
+            colorRes = R.color.accent_blue;
+        } else if (ShizukuShell.needsPermission()) {
+            text = "● 点击授权 Shizuku";
+            colorRes = R.color.status_warn;
         } else {
             text = "● 普通模式";
             colorRes = R.color.text_secondary;
         }
+        topStatusPill.setOnClickListener(v -> {
+            if (ShizukuShell.needsPermission()) {
+                ShizukuShell.requestPermission();
+            }
+        });
         int color = getColor(colorRes);
         topStatusPill.setText(text);
         topStatusPill.setTextColor(color);
@@ -430,7 +456,8 @@ public class MainActivity extends Activity {
                     selectedSimPos = 0;
                 }
                 if (refreshActionView != null) refreshActionView.setEnabled(true);
-                headerStatusView.setText((s.rootAvailable ? "Root 已授权" : "普通模式")
+                headerStatusView.setText((s.rootAvailable ? "Root 已授权"
+                        : !s.shizukuIdentity.isEmpty() ? "Shizuku 已授权 (" + s.shizukuIdentity + ")" : "普通模式")
                         + " · SELinux " + s.selinuxMode
                         + " · " + s.deviceModel);
                 updateTopStatusPill();

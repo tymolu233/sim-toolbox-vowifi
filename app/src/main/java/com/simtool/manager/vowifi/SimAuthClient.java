@@ -4,6 +4,7 @@ import android.content.Context;
 import android.util.Base64;
 
 import com.simtool.manager.ShellExecutor;
+import com.simtool.manager.ShizukuShell;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -158,7 +159,7 @@ public final class SimAuthClient {
     }
 
     private static volatile int preferredSuStrategy = 0;
-    /** Debug only: when >= 0, use only this strategy index (0=su 1001, 1=su -u 1001, 2=su 2000 shell, 3=root). */
+    /** Debug only: when >= 0, use only this strategy index (0=su 1001, 1=su -u 1001, 2=su 2000, 3=root, 4=Shizuku). */
     private static volatile int forcedSuStrategy = -1;
 
     public static void setForcedStrategy(int idx) {
@@ -174,7 +175,8 @@ public final class SimAuthClient {
                 "su 1001 -c \"" + escaped + "\"",       // Magisk / standard su (radio UID)
                 "su -u 1001 -c \"" + escaped + "\"",    // KernelSU / APatch radio UID syntax
                 "su 2000 -c \"" + escaped + "\"",       // Shell UID fallback
-                inner                                   // Root UID 0 fallback (inside runSu)
+                inner,                                  // Root UID 0 fallback (inside runSu)
+                inner                                   // 4: Shizuku (shell UID 2000 in ADB mode, no su needed)
         };
 
         String lastErr = "";
@@ -184,7 +186,9 @@ public final class SimAuthClient {
         int attempts = useForced ? 1 : strategies.length;
         for (int attempt = 0; attempt < attempts; attempt++) {
             int idx = (start + attempt) % strategies.length;
-            ShellExecutor.Result res = ShellExecutor.runSu(strategies[idx], 10);
+            ShellExecutor.Result res = idx == 4
+                    ? ShizukuShell.run(strategies[idx], 10)
+                    : ShellExecutor.runSu(strategies[idx], 10);
             String combined = res.combined();
             for (String line : combined.split("\n")) {
                 String t = line.trim();

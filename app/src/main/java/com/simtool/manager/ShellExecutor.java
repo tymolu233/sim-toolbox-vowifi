@@ -57,7 +57,15 @@ public final class ShellExecutor {
     private static Result run(String binary, String script, int timeoutSec) {
         Process process = null;
         try {
-            process = new ProcessBuilder(binary).start();
+            try {
+                process = new ProcessBuilder(binary).start();
+            } catch (IOException e) {
+                // No su binary: fall back to Shizuku when it is running and authorized.
+                if ("su".equals(binary) && ShizukuShell.isReady()) {
+                    return ShizukuShell.run(script, timeoutSec);
+                }
+                throw e;
+            }
             try (BufferedWriter writer = new BufferedWriter(
                     new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8))) {
                 writer.write(script);
@@ -93,7 +101,7 @@ public final class ShellExecutor {
         }
     }
 
-    private static Thread readStreamAsync(InputStream stream, StringBuilder target) {
+    static Thread readStreamAsync(InputStream stream, StringBuilder target) {
         Thread t = new Thread(() -> {
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(stream, StandardCharsets.UTF_8))) {

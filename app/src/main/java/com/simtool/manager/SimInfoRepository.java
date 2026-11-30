@@ -103,6 +103,8 @@ public final class SimInfoRepository {
 
     public static final class DeviceSnapshot {
         public boolean rootAvailable = false;
+    /** Non-empty ("shell"/"root"/"uid N") when Shizuku is running and authorized. */
+    public String shizukuIdentity = "";
         public boolean hasPhonePermission = false;
         public String deviceModel = Build.MODEL + " (Android " + Build.VERSION.RELEASE + " / SDK " + Build.VERSION.SDK_INT + ")";
         public String selinuxMode = "未知";
@@ -138,6 +140,8 @@ public final class SimInfoRepository {
     public static DeviceSnapshot collectSnapshot(Context context) {
         DeviceSnapshot snap = new DeviceSnapshot();
         snap.rootAvailable = ShellExecutor.isRootAvailable();
+        snap.shizukuIdentity = ShizukuShell.isReady() ? ShizukuShell.describeIdentity() : "";
+        boolean privileged = snap.rootAvailable || !snap.shizukuIdentity.isEmpty();
         snap.hasPhonePermission = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)
                 == PackageManager.PERMISSION_GRANTED;
 
@@ -174,7 +178,7 @@ public final class SimInfoRepository {
             }
         }
 
-        if (!snap.rootAvailable) {
+        if (!privileged) {
             buildNonRootSnapshot(snap, slotCount, subBySlot);
             return snap;
         }

@@ -109,12 +109,19 @@ $JavaFiles = @(
     (Get-ChildItem -Path $GenDir -Recurse -Filter "*.java" | Select-Object -ExpandProperty FullName)
 ) | ForEach-Object { $_ }
 
-& $Javac -encoding UTF-8 -source 11 -target 11 -classpath $AndroidJar -d $ClassesDir @JavaFiles
+$LibJars = @()
+$LibsDir = Join-Path $Root "libs"
+if (Test-Path $LibsDir) {
+    $LibJars = @(Get-ChildItem -Path $LibsDir -Filter "*.jar" | Select-Object -ExpandProperty FullName)
+}
+$ClassPath = (@($AndroidJar) + $LibJars) -join [IO.Path]::PathSeparator
+
+& $Javac -encoding UTF-8 -source 11 -target 11 -classpath $ClassPath -d $ClassesDir @JavaFiles
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 
 Write-Host "[4/6] Translating bytecode to DEX with d8..."
 $ClassFiles = Get-ChildItem -Path $ClassesDir -Recurse -Filter "*.class" | Select-Object -ExpandProperty FullName
-& $D8 --min-api 26 --lib $AndroidJar --output $DexDir @ClassFiles
+& $D8 --min-api 26 --lib $AndroidJar --output $DexDir @ClassFiles @LibJars
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
 Write-Host "[5/6] Packaging classes.dex and aligning APK..."

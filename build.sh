@@ -46,11 +46,14 @@ echo "[2/6] Linking resources and generating R.java..."
 
 echo "[3/6] Compiling Java sources..."
 mapfile -t JAVA_FILES < <(find "${ROOT}/app/src/main/java" "$GEN_DIR" -name "*.java")
-javac -encoding UTF-8 -source 11 -target 11 -classpath "$ANDROID_JAR" -d "$CLASSES_DIR" "${JAVA_FILES[@]}"
+mapfile -t LIB_JARS < <(find "${ROOT}/libs" -name "*.jar" 2>/dev/null || true)
+CLASSPATH_ARG="$ANDROID_JAR"
+for j in "${LIB_JARS[@]}"; do CLASSPATH_ARG="${CLASSPATH_ARG}:${j}"; done
+javac -encoding UTF-8 -source 11 -target 11 -classpath "$CLASSPATH_ARG" -d "$CLASSES_DIR" "${JAVA_FILES[@]}"
 
 echo "[4/6] Translating bytecode to DEX with d8..."
 mapfile -t CLASS_FILES < <(find "$CLASSES_DIR" -name "*.class")
-"${BUILD_TOOLS}/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$DEX_DIR" "${CLASS_FILES[@]}"
+"${BUILD_TOOLS}/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$DEX_DIR" "${CLASS_FILES[@]}" "${LIB_JARS[@]}"
 
 echo "[5/6] Packaging classes.dex and aligning APK..."
 python3 -c 'import zipfile, sys; z=zipfile.ZipFile(sys.argv[1],"a",zipfile.ZIP_DEFLATED); z.write(sys.argv[2],"classes.dex"); z.close()' \
