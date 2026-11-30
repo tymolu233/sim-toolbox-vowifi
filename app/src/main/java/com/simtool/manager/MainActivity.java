@@ -439,9 +439,16 @@ public class MainActivity extends Activity {
         if (refreshActionView != null) refreshActionView.setEnabled(false);
         headerStatusView.setText("正在刷新 SIM 与系统状态...");
         executor.execute(() -> {
-            SimInfoRepository.DeviceSnapshot s = SimInfoRepository.collectSnapshot(getApplicationContext());
+            SimInfoRepository.DeviceSnapshot s;
+            try {
+                s = SimInfoRepository.collectSnapshot(getApplicationContext());
+            } catch (Throwable t) {
+                s = new SimInfoRepository.DeviceSnapshot();
+                s.errorNote = t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+            SimInfoRepository.DeviceSnapshot snapshotResult = s;
             runOnUiThread(() -> {
-                snapshot = s;
+                snapshot = snapshotResult;
                 if (!userSelectedSim) {
                     for (int i = 0; i < snapshot.sims.size(); i++) {
                         String st = snapshot.sims.get(i).simState;
@@ -456,10 +463,15 @@ public class MainActivity extends Activity {
                     selectedSimPos = 0;
                 }
                 if (refreshActionView != null) refreshActionView.setEnabled(true);
-                headerStatusView.setText((s.rootAvailable ? "Root 已授权"
-                        : !s.shizukuIdentity.isEmpty() ? "Shizuku 已授权 (" + s.shizukuIdentity + ")" : "普通模式")
-                        + " · SELinux " + s.selinuxMode
-                        + " · " + s.deviceModel);
+                String status = (snapshotResult.rootAvailable ? "Root 已授权"
+                        : !snapshotResult.shizukuIdentity.isEmpty()
+                        ? "Shizuku 已授权 (" + snapshotResult.shizukuIdentity + ")" : "普通模式")
+                        + " · SELinux " + snapshotResult.selinuxMode
+                        + " · " + snapshotResult.deviceModel;
+                if (!snapshotResult.errorNote.isEmpty()) {
+                    status = snapshotResult.errorNote;
+                }
+                headerStatusView.setText(status);
                 updateTopStatusPill();
                 renderCurrentTab();
             });

@@ -145,12 +145,11 @@ public final class SimInfoRepository {
         snap.hasPhonePermission = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)
                 == PackageManager.PERMISSION_GRANTED;
 
-        snap.airplaneModeOn = Settings.Global.getInt(context.getContentResolver(),
-                Settings.Global.AIRPLANE_MODE_ON, 0);
-        snap.globalDataRoaming = Settings.Global.getInt(context.getContentResolver(),
-                Settings.Global.DATA_ROAMING, -1);
-        snap.mobileDataEnabled = Settings.Global.getInt(context.getContentResolver(),
-                "mobile_data", -1);
+        snap.airplaneModeOn = readGlobalInt(context, Settings.Global.AIRPLANE_MODE_ON, 0);
+        // data_roaming is blocked for targetSdk > 32 on newer Android; a thrown
+        // SecurityException here used to kill the process during startup.
+        snap.globalDataRoaming = readGlobalInt(context, Settings.Global.DATA_ROAMING, -1);
+        snap.mobileDataEnabled = readGlobalInt(context, "mobile_data", -1);
         snap.wifiSummary = getLocalWifiSummary();
 
         Map<Integer, SubscriptionInfo> subById = new HashMap<>();
@@ -158,10 +157,13 @@ public final class SimInfoRepository {
         int slotCount = 2;
         TelephonyManager tm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
         if (tm != null) {
-            int pc = tm.getPhoneCount();
-            if (pc > 0) slotCount = pc;
-            if (snap.hasPhonePermission && snap.mobileDataEnabled < 0) {
-                snap.mobileDataEnabled = tm.isDataEnabled() ? 1 : 0;
+            try {
+                int pc = tm.getPhoneCount();
+                if (pc > 0) slotCount = pc;
+                if (snap.hasPhonePermission && snap.mobileDataEnabled < 0) {
+                    snap.mobileDataEnabled = tm.isDataEnabled() ? 1 : 0;
+                }
+            } catch (SecurityException ignored) {
             }
         }
         SubscriptionManager sm = (SubscriptionManager) context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
@@ -574,6 +576,14 @@ public final class SimInfoRepository {
             return new OpResult(true, successMsg);
         }
         return new OpResult(false, "操作失败（需要 Root）: " + res.combined());
+    }
+
+    private static int readGlobalInt(Context context, String key, int fallback) {
+        try {
+            return Settings.Global.getInt(context.getContentResolver(), key, fallback);
+        } catch (SecurityException e) {
+            return fallback;
+        }
     }
 
     private static String getLocalWifiSummary() {
