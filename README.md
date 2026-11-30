@@ -1,95 +1,181 @@
-# SIM 工具箱（纯 Java 独立 VoWiFi 客户端 + SIM/IMS 工具）
+# SIM 工具箱
 
-一款面向已 Root Android 设备的**纯 Java、零 NDK、零 `VpnService`** 独立 VoWiFi（Wi-Fi Calling）与 SIM/IMS 诊断工具箱。
+[![Build APK](https://github.com/tymolu233/sim-toolbox-vowifi/actions/workflows/build.yml/badge.svg)](https://github.com/tymolu233/sim-toolbox-vowifi/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/tymolu233/sim-toolbox-vowifi)](https://github.com/tymolu233/sim-toolbox-vowifi/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-直接通过本机卡槽 SIM/USIM/ISIM（无需外置读卡器，也不依赖系统 OMAPI 或运营商基带 MBN），在用户态完成 **ePDG IKEv2 / EAP-AKA + 双层 IPsec ESP + IMS SIP + SMS-over-IP + RTP 语音通话 + 双边自动录音**。
+> 在已 Root 的 Android 手机上，**不依赖系统 IMS / 运营商基带配置**，用纯 Java 自己跑一遍 VoWiFi：收发 Wi-Fi 短信、打接电话、自动录音，并附带一套 SIM / IMS 诊断工具。
 
----
+- 包名：`com.simtool.manager`　|　当前版本：**v1.2.0**　|　APK 约 **140 KB**
+- 纯 Java，**零 NDK、零第三方依赖、不使用 `VpnService`**，不需要 Gradle 即可编译
+- 鉴权直接使用**本机卡槽里的 SIM**（通过 Root 调用系统 SIM 接口），不需要外置读卡器
 
-## 核心特性
-
-- **纯 Java 用户态 ePDG 隧道**：
-  - 标准 RFC 7296 / 3GPP TS 24.302 IKEv2 握手（MODP-2048、AES-256、HMAC-SHA2-256、IKE 分片重组 `SKF=53`、NAT-T UDP 4500、DPD 保活）。
-  - 支持 `EAP-AKA` 与 `EAP-AKA'`，通过本机卡槽 Root 鉴权（自动适配 Magisk `su 1001`、KernelSU `su -u 1001` 及 APatch）。
-- **完整 3GPP IMS 注册与 Gm IPsec**：
-  - 优先读取卡内 ISIM 身份与真实 SMSC 短信中心，缺失时自动回退 USIM/IMSI。
-  - 支持内层 3GPP TS 33.203 传输模式 ESP（`ealg=aes-cbc` / `ealg=null`，`hmac-sha-1-96` / `hmac-md5-96`，双出站 SA 独立序列号）。
-  - 支持 `AUTS` 同步重认证、`423 Min-Expires`、自动续期保活与 `SUBSCRIBE Event: reg`。
-- **Wi-Fi 短信（SMS-over-IP）**：
-  - 3GPP TS 24.011 / TS 23.040 PDU 编解码（GSM-7 / UCS-2 中文 / 字母发件人 Alphanumeric Sender ID）。
-  - 支持 SIP `MESSAGE` / `RP-DATA` 重传去重与 **UDH 长短信自动合并**，iMessage 风格气泡展示与一键复制。
-- **Wi-Fi 语音通话（呼出 + 呼入）与默认自动录音**：
-  - 零 NDK：直接调用 Android 内置 `MediaCodec` 实现 **AMR-WB (16kHz)** / **AMR-NB (8kHz)** + RFC 4867，并支持 **G.711 PCMU/PCMA** 回退。
-  - RTP 媒体流直通外层 ePDG ESP 隧道，内置 **80ms 序排自适应 Jitter Buffer**、丢包平滑隐藏（PLC）、硬件 AEC 回声消除与降噪、`URGENT_AUDIO` 实时线程。
-  - 支持 `100rel (PRACK)`、RFC 3312 QoS 前置条件（`UPDATE`）、早期媒体、静音/免提切换及**通话中 DTMF 按键键盘**。
-  - **默认双边自动通话录音**：同步混录本机麦克风与对方语音为 16-bit PCM WAV，App 内直接回放管理，并同步导出到 `Music/SIMToolCallRecords`。
-- **Apple iOS / SIMHub 风格界面**：
-  - 5 个独立底部 Tab（`Wi-Fi 短信` · `Wi-Fi 通话` · `SIM 状态` · `快捷设置` · `网络诊断`），原生支持 **浅色模式 + iOS 深色模式（Dark Mode）**。
-- **SIM / IMS 诊断与快捷设置**：
-  - 查看双卡驻网/信号/APN/IMS 实时状态、ePDG DNS 检测、IMS 日志抓取、隐藏系统设置快捷入口与 Root 快捷开关。
+下载：[Releases](https://github.com/tymolu233/sim-toolbox-vowifi/releases/latest) · 更新记录：[CHANGELOG.md](CHANGELOG.md)
 
 ---
 
-## 协议栈架构
+## 目录
+
+- [它能做什么](#它能做什么)
+- [工作原理](#工作原理)
+- [使用前提](#使用前提)
+- [快速开始](#快速开始)
+- [兼容性](#兼容性)
+- [验证状态](#验证状态)
+- [常见问题](#常见问题)
+- [从源码编译](#从源码编译)
+- [项目结构](#项目结构)
+- [隐私与安全](#隐私与安全)
+- [免责声明与致谢](#免责声明与致谢)
+
+---
+
+## 它能做什么
+
+| 功能 | 说明 |
+|---|---|
+| **Wi-Fi 短信** | 通过 IMS 收发短信（SMS-over-IP）。支持 GSM-7、UCS-2（中文）、字母发件人；长短信按 UDH 自动合并；重传自动去重。 |
+| **Wi-Fi 通话** | 呼出与呼入。语音编码使用系统自带 `MediaCodec` 的 AMR-WB / AMR-NB，并可回退到 G.711（PCMU/PCMA）。含抖动缓冲、丢包平滑、回声消除与降噪、通话中拨号键盘（DTMF）。 |
+| **通话录音** | 默认开启，保存本机麦克风 + 对方语音的双边 16-bit WAV，可在 App 内回放/删除，同时导出到 `Music/SIMToolCallRecords`。可在通话页关闭。 |
+| **SIM 状态** | 查看各卡槽的驻网、信号、APN、IMS 状态等信息。 |
+| **快捷设置** | 一键打开系统隐藏设置页，以及若干 Root 快捷开关。 |
+| **网络诊断** | ePDG 域名解析检测、IMS 日志抓取。 |
+
+界面为 iOS 风格：5 个底部标签页（Wi-Fi 短信 / Wi-Fi 通话 / SIM 状态 / 快捷设置 / 网络诊断），支持浅色与深色模式。
+
+## 工作原理
+
+整个协议栈都在应用进程里实现，没有借用系统的 IMS 服务：
 
 ```mermaid
 flowchart LR
-    SIM["本机 SIM 卡槽 (su 1001 / radio)"] --> IKE["IkeV2Client (IKEv2 + EAP-AKA)"]
-    IKE --> ESP["EspTunnel (外层 ePDG ESP + 内层 Gm ESP)"]
-    ESP <--> EPDG["运营商 ePDG (UDP 500 / 4500)"]
-    ESP <--> SIP["ImsSipClient (REGISTER / MESSAGE / INVITE)"]
-    SIP --> SMS["SmsPduCodec (SMS-over-IP + 长短信合并)"]
-    SIP --> CALL["ImsCallSession (呼出 / 呼入 / PRACK / QoS)"]
-    CALL --> RTP["RtpAudioEngine (MediaCodec AMR-WB/NB + G.711 + 80ms JB)"]
+    SIM["本机 SIM 卡槽<br/>(Root 调用系统接口)"] --> IKE["IkeV2Client<br/>IKEv2 + EAP-AKA"]
+    IKE --> ESP["EspTunnel<br/>外层 ePDG ESP + 内层 Gm ESP"]
+    ESP <--> EPDG["运营商 ePDG<br/>UDP 500 / 4500"]
+    ESP <--> SIP["ImsSipClient<br/>REGISTER / MESSAGE / INVITE"]
+    SIP --> SMS["SmsPduCodec<br/>短信编解码"]
+    SIP --> CALL["ImsCallSession<br/>呼出 / 呼入"]
+    CALL --> RTP["RtpAudioEngine<br/>AMR / G.711 + 抖动缓冲"]
     RTP <--> ESP
-    RTP --> REC["CallRecorder (双边同步 WAV 自动录音)"]
+    RTP --> REC["CallRecorder<br/>双边 WAV 录音"]
 ```
 
----
+大致流程：
 
-## 系统与环境兼容性
+1. 通过 Root 读取本机 SIM 的 IMSI，解析运营商 ePDG 域名（`epdg.epc.mncXXX.mccXXX.pub.3gppnetwork.org`）。
+2. 与 ePDG 完成 IKEv2 握手，用 SIM 做 EAP-AKA 鉴权，建立 IPsec 隧道并拿到隧道 IP 与 P-CSCF 地址。
+3. 经隧道向 P-CSCF 发起 IMS 注册；如运营商要求，会协商并启用内层 Gm IPsec。
+4. 注册成功后即可收发短信、拨打/接听电话；媒体（RTP）直接走同一条 ESP 隧道。
 
-| 项目 | 支持范围 |
+涉及的标准：3GPP TS 24.302 / 33.203 / 24.229 / 23.040 / 24.011，RFC 7296 / 4303 / 3261 / 3310 / 3312 / 4867。
+
+## 使用前提
+
+1. **已 Root**（Magisk、KernelSU 或 APatch）。App 会依次尝试 `su 1001`、`su -u 1001`、`su 2000`、`su` 来取得访问 SIM 的权限。
+2. **SIM 卡已开通运营商的 Wi-Fi Calling / VoWiFi 业务。**
+3. 手机已连上 **Wi-Fi**，且网络能访问运营商的 ePDG（UDP 500 / 4500 未被拦截）。
+4. 授予以下权限：电话状态、麦克风（通话用）、通知（Android 13+）。
+
+## 快速开始
+
+1. 从 [Releases](https://github.com/tymolu233/sim-toolbox-vowifi/releases/latest) 下载 `sim-toolbox-debug.apk` 并安装。
+2. 首次打开授予 Root、电话状态、录音、通知权限。
+3. 进入 **「Wi-Fi 短信」** 页，选择要使用的卡槽，点 **「启动 Wi-Fi Calling 在线」**。
+4. 日志出现 `IMS REGISTER 200 OK` 即表示已上线：
+   - 在 **「Wi-Fi 短信」** 页收发短信；
+   - 在 **「Wi-Fi 通话」** 页拨号或接听来电。
+5. 通话录音默认开启；文件在 **「Wi-Fi 通话」** 页的录音列表里，也可在手机的 `Music/SIMToolCallRecords` 目录找到。
+
+> 想避免与蜂窝网络互相干扰，可以先开飞行模式，再单独打开 Wi-Fi。
+
+## 兼容性
+
+| 项目 | 范围 |
 |---|---|
-| **Android 版本** | Android 8.0 (API 26) ~ Android 15 (API 35)（已适配 Android 13 通知权限、Android 12+ `setCommunicationDevice`、Android 14/15 `foregroundServiceType` 与 Edge-to-Edge） |
-| **Root 方案** | Magisk、KernelSU、APatch（自动探测 `su 1001` / `su -u 1001` / `su 2000` / `su`） |
-| **依赖体积** | 零第三方依赖、零 NDK，编译产物仅约 **140 KB** |
-| **运营商要求** | SIM 卡需开通运营商 VoWiFi 业务，且当前网络可正常访问对应 `epdg.epc.mncXXX.mccXXX.pub.3gppnetwork.org` |
+| Android | 8.0（API 26）– 15（API 35） |
+| 已做的适配 | Android 13 通知权限；Android 12+ 的通话音频路由；Android 14/15 前台服务类型与全面屏边到边显示 |
+| Root 方案 | Magisk、KernelSU、APatch |
+| 运营商 | 需支持 VoWiFi；协议按标准实现，**实测范围见下** |
 
----
+## 验证状态
 
-## 快速编译
+按实际测试情况如实列出，未测过的不保证可用：
 
-无需 Gradle，仅需 **JDK 11/17+**、**Android SDK (platform 34 + build-tools 34.0.0)** 与 **Python 3**：
+- ✅ **已实测**：Vodafone UK / VOXI（MCC-MNC `23415`），设备为 Android 11（HydrogenOS 移植版）。覆盖 ePDG 隧道建立、IMS 注册、Wi-Fi 短信收发、语音呼出与双边录音。
+- ⚠️ **未实测**：其他运营商、Android 8–10 与 12–15 的真机运行（这些版本只做了代码层面的 API 适配）、KernelSU / APatch 的实机 Root 流程、通话呼入的多场景。
+- ℹ️ 部分运营商不支持 `SUBSCRIBE Event: reg`（返回 `489 Bad Event`），这**不影响**短信与通话。
+- ℹ️ 呼出通话中，对方可能先于本方挂断（收到 `BYE`），App 会按流程应答并结束通话。
 
-### Windows (PowerShell)
+## 常见问题
+
+**注册失败 / 一直卡在 ePDG 握手？**
+确认 SIM 已开通 Wi-Fi Calling、当前 Wi-Fi 能访问 ePDG；部分网络会拦截 UDP 500/4500。可用「网络诊断」页检查 ePDG 域名能否解析。
+
+**提示拿不到 SIM / 鉴权失败？**
+检查 App 是否已被授予 Root，Root 管理器里是否被拒绝；换一个 `su` 方案（App 会自动依次尝试）。
+
+**通话有杂音或断续？**
+App 内置约 80 ms 的抖动缓冲和丢包平滑，网络较差时仍可能有丢包。尝试换到更稳定的 Wi-Fi。
+
+**手机有时变卡、注册偶尔超时？**
+在测试机（MIX 2S，HydrogenOS 移植）的系统日志里，我们观察到 `com.android.phone` 进程每隔数小时出现 ANR，且内存余量较小。这可能影响 SIM 鉴权的响应时间，但与 App 的因果关系**尚未确认**。
+
+**ADB 反复提示授权？**
+这是开发调试问题，与 App 本身无关；保持 ADB 服务常驻、使用同一台电脑的同一个密钥即可。
+
+## 从源码编译
+
+无需 Gradle。需要 **JDK 11 或更高（推荐 17）**、**Android SDK（platform 34 + build-tools 34.0.0）** 和 **Python 3**。
+
+**Windows（PowerShell）**
 ```powershell
 $env:JAVA_HOME = "C:\path\to\jdk-17"
 $env:ANDROID_HOME = "C:\path\to\android-sdk"
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-### Linux / macOS
+**Linux / macOS**
 ```bash
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 bash ./build.sh
 ```
 
-编译产物位于：`app/build/outputs/apk/debug/sim-toolbox-debug.apk`（仓库同时内置 GitHub Actions 自动编译工作流）。
+产物：`app/build/outputs/apk/debug/sim-toolbox-debug.apk`。
 
----
+脚本会自动检测 `JAVA_HOME`、`ANDROID_HOME` 以及仓库同级的 `jdk-17`、`android-sdk` 目录。仓库已配置 GitHub Actions（[build.yml](.github/workflows/build.yml)），每次推送自动编译。
 
-## 使用提示
+## 项目结构
 
-1. 安装 APK 并授予 **Root 权限**、**电话状态**、**通知** 与 **录音** 权限。
-2. 在 **「Wi-Fi 短信」** 页选择目标卡槽，点击 **「启动 Wi-Fi Calling 在线」**。
-3. 注册返回 `SIP/2.0 200 OK` 后即可收发 Wi-Fi 短信，或切换到 **「Wi-Fi 通话」** 页拨打/接听语音电话。
-4. 如需彻底避免与蜂窝漫游混用，可先开启 **飞行模式** 再单独打开 **Wi-Fi**。
+```
+app/src/main/java/com/simtool/manager/
+├── MainActivity.java, UiHelper.java      界面（5 个标签页、深浅色）
+├── ShellExecutor.java                     Root / shell 命令执行
+├── SimInfoRepository.java                 SIM 状态信息读取
+└── vowifi/
+    ├── VoWiFiService.java                 前台服务、通知、通话控制
+    ├── IkeV2Client.java, IkeCrypto.java   IKEv2 / EAP-AKA
+    ├── EspTunnel.java                     外层 ePDG ESP + 内层 Gm ESP
+    ├── ImsSipClient.java                  IMS SIP（注册、短信、通话信令）
+    ├── SimAuthBridge.java, SimAuthClient.java  本机 SIM 鉴权（Root）
+    ├── SmsPduCodec.java, SmsStore.java    短信编解码与存储
+    ├── ImsCallSession.java, QosPreconditions.java  通话会话与 QoS 前置条件
+    ├── AmrCodec.java, AmrPayload.java     AMR 编解码与 RTP 载荷
+    ├── RtpAudioEngine.java                RTP 收发、抖动缓冲、音频
+    └── CallRecorder.java                  通话录音
+```
 
----
+## 隐私与安全
 
-## 致谢与声明
+- App 只在本机运行，**不上传任何数据**；IMSI、手机号、短信、录音都仅保存在本机。
+- 代码与仓库中**不包含**任何个人或运营商的硬编码标识。
+- 通话录音涉及对方隐私，请在遵守当地法律、必要时告知对方的前提下使用。
 
-- 协议实现严格遵循 3GPP TS 24.302 / TS 33.203 / TS 24.229 / TS 23.040 / TS 24.011 与 RFC 7296 / 4303 / 3261 / 3310 / 3312 / 4867 标准，并参考了开源项目 [VoAny](https://github.com/pccr10001/VoAny) 的纯 Java IMS 与 `MediaCodec` 语音设计思路。
-- 本项目仅供学习研究 3GPP VoWiFi / IMS 协议与个人合法自用，请遵守当地法律法规及运营商服务条款。
+## 免责声明与致谢
+
+- 本项目仅用于学习研究 3GPP VoWiFi / IMS 协议及**个人合法自用**。请遵守当地法律法规和运营商服务条款；因使用本软件产生的任何后果由使用者自行承担。
+- 纯 Java IMS 与 `MediaCodec` 语音的设计思路参考了开源项目 [VoAny](https://github.com/pccr10001/VoAny)。
+
+## 许可证
+
+[MIT](LICENSE)
