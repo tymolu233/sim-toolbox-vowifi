@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_primary">#000000</color>
+    <color name="bg_card">#1C1C1E</color>
+    <color name="bg_card_alt">#2C2C2E</color>
+    <color name="bg_nav_bar">#161618</color>
+    <color name="bg_segment">#2C2C2E</color>
+    <color name="accent_blue">#0A84FF</color>
+    <color name="accent_blue_soft">#290A84FF</color>
+    <color name="accent_teal">#64D2FF</color>
+    <color name="status_ok">#30D158</color>
+    <color name="status_ok_soft">#2930D158</color>
+    <color name="status_warn">#FF9F0A</color>
+    <color name="status_err">#FF453A</color>
+    <color name="status_err_soft">#29FF453A</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#8E8E93</color>
+    <color name="text_section">#98989F</color>
+    <color name="divider">#38383A</color>
+    <color name="bubble_in">#2C2C2E</color>
+    <color name="bubble_out">#0A84FF</color>
+    <color name="white">#FFFFFF</color>
+    <color name="text_mono">#E5E5EA</color>
+    <color name="bar_border">#38383A</color>
+    <color name="chevron">#5A5A5E</color>
+</resources>

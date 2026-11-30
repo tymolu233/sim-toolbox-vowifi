@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SIM 工具箱</string>
+    <string name="tab_sms">Wi-Fi 短信</string>
+    <string name="tab_call">Wi-Fi 通话</string>
+    <string name="tab_status">SIM 状态</string>
+    <string name="tab_settings">快捷设置</string>
+    <string name="tab_diag">网络诊断</string>
+    <string name="action_refresh">刷新</string>
+    <string name="action_copy">复制</string>
+</resources>
